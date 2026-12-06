@@ -23,11 +23,12 @@ diff --git a/udroid/src/udroid.sh b/udroid/src/udroid.sh
 +        # the host server socket without exposing Android's Bionic graphics libs.
 +        local gpu_backend="${UDROID_GPU:-auto}"
 +        local gpu_entry gpu_command_line gpu_host_running=false
++        local gpu_socket="${TERMUX_PREFIX:-${PREFIX:-/data/data/com.termux/files/usr}}/tmp/.virgl_test"
 +        if [[ "$gpu_backend" == "auto" || "$gpu_backend" == "virgl" ]]; then
 +            for gpu_entry in /proc/[0-9]*/cmdline; do
 +                [[ -r "$gpu_entry" ]] || continue
 +                gpu_command_line="$(tr '\0' ' ' < "$gpu_entry" 2>/dev/null || true)"
-+                if [[ "$gpu_command_line" == *virgl_test_server_android* ]]; then
++                if [[ "$gpu_command_line" == *virgl_test_server_android* && -S "$gpu_socket" ]]; then
 +                    gpu_host_running=true
 +                    break
 +                fi

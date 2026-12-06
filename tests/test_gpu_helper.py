@@ -113,6 +113,7 @@ class GpuHostHelperTest(unittest.TestCase):
         self.assertIn('local gpu_backend="${UDROID_GPU:-auto}"', patch_text)
         self.assertEqual(patch_text.count("--whitelist-environment=GALLIUM_DRIVER"), 3)
         self.assertIn('VTEST_SOCKET_NAME=/tmp/.virgl_test', patch_text)
+        self.assertIn('&& -S "$gpu_socket"', patch_text)
         self.assertIn('--no-fork --socket-path "$SOCKET"', helper_text)
 
 
