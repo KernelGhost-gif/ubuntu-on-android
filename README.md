@@ -88,8 +88,7 @@ Or start the host and login in one step:
 
 Inside the Ubuntu guest, start your desktop as usual. Verify the actual OpenGL
 renderer with glxinfo -B; look for virgl. See
-[GPU acceleration instructions](md/gpu-acceleration.md) for fallback controls,
-ANGLE mode, and troubleshooting.
+[GPU acceleration instructions](md/gpu-acceleration.md) for fallback controls and troubleshooting.
 
 
 ## Status
