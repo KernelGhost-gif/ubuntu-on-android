@@ -2,13 +2,13 @@
 # Android-side VirGL host manager for the classic Termux/PRoot uDroid.
 set -Eeuo pipefail
 
-PREFIX_DIR="\${PREFIX:-\${TERMUX_PREFIX:-}}"
-SERVER="\${PREFIX_DIR}/bin/virgl_test_server_android"
-HOST_TMP="\${PREFIX_DIR}/tmp"
-STATE_DIR="\${XDG_STATE_HOME:-$HOME/.local/state}/udroid-gpu"
+PREFIX_DIR="${PREFIX:-${TERMUX_PREFIX:-}}"
+SERVER="${PREFIX_DIR}/bin/virgl_test_server_android"
+HOST_TMP="${PREFIX_DIR}/tmp"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/udroid-gpu"
 PID_FILE="$STATE_DIR/virgl.pid"
 LOG_FILE="$STATE_DIR/virgl.log"
-SCRIPT_PATH="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)/$(basename -- "\${BASH_SOURCE[0]}")"
+SCRIPT_PATH="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/$(basename -- "${BASH_SOURCE[0]}")"
 
 usage() {
     cat <<'HELP'
@@ -44,8 +44,8 @@ find_virgl_pids() {
     local entry pid
     for entry in /proc/[0-9]*/cmdline; do
         [[ -r "$entry" ]] || continue
-        pid="\${entry#/proc/}"
-        pid="\${pid%/cmdline}"
+        pid="${entry#/proc/}"
+        pid="${pid%/cmdline}"
         if is_virgl_pid "$pid"; then
             printf '%s\n' "$pid"
         fi
@@ -88,16 +88,16 @@ start_host() {
     fi
 
     local -a server_args=()
-    if [[ "\${1:-}" == "--angle-gl" ]]; then
+    if [[ "${1:-}" == "--angle-gl" ]]; then
         server_args+=(--angle-gl)
-    elif [[ -n "\${1:-}" ]]; then
+    elif [[ -n "${1:-}" ]]; then
         echo "Unknown start option: $1" >&2
         usage >&2
         exit 2
     fi
 
     : > "$LOG_FILE"
-    nohup env TMPDIR="$HOST_TMP" "$SERVER" "\${server_args[@]}" \
+    nohup env TMPDIR="$HOST_TMP" "$SERVER" "${server_args[@]}" \
         >> "$LOG_FILE" 2>&1 </dev/null &
     pid=$!
     printf '%s\n' "$pid" > "$PID_FILE"
@@ -174,7 +174,7 @@ status_host() {
 
 run_with_gpu() {
     require_termux
-    if [[ "\${1:-}" == "--" ]]; then
+    if [[ "${1:-}" == "--" ]]; then
         shift
     fi
     if [[ $# -eq 0 ]]; then
@@ -185,9 +185,9 @@ run_with_gpu() {
     UDROID_GPU=virgl "$@"
 }
 
-case "\${1:-status}" in
+case "${1:-status}" in
     install) install_host ;;
-    start) shift; start_host "\${1:-}" ;;
+    start) shift; start_host "${1:-}" ;;
     stop) stop_host ;;
     status) status_host ;;
     logs) require_termux; tail -n 100 "$LOG_FILE" 2>/dev/null || true ;;

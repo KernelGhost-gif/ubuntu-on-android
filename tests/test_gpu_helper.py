@@ -89,11 +89,17 @@ class GpuHostHelperTest(unittest.TestCase):
         self.assertIn("VirGL host started", result.stdout)
         self.assertTrue(result.stdout.rstrip().endswith("virgl"))
 
-    def test_shell_syntax(self):
+    def test_shell_syntax_and_expansions(self):
         result = subprocess.run(
             ["bash", "-n", str(HELPER)], capture_output=True, text=True
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+        helper_text = HELPER.read_text()
+        patch_text = (ROOT / "gpu" / "patches" / "fs-manager-udroid.patch").read_text()
+        self.assertNotIn(r"\\$", helper_text)
+        self.assertNotIn(r"\\$", patch_text)
+        self.assertIn('PREFIX_DIR="${PREFIX:-${TERMUX_PREFIX:-}}"', helper_text)
+        self.assertIn('local gpu_backend="${UDROID_GPU:-auto}"', patch_text)
 
 
 if __name__ == "__main__":

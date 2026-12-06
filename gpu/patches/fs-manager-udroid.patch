@@ -6,7 +6,7 @@ diff --git a/udroid/src/udroid.sh b/udroid/src/udroid.sh
 +        # Pass only the guest-side Mesa settings needed for the selected GPU mode.
 +        # The Termux /tmp directory is bound to guest /tmp, so virpipe can reach
 +        # the host server socket without exposing Android's Bionic graphics libs.
-+        local gpu_backend="\${UDROID_GPU:-auto}"
++        local gpu_backend="${UDROID_GPU:-auto}"
 +        local gpu_entry gpu_command_line gpu_host_running=false
 +        if [[ "$gpu_backend" == "auto" || "$gpu_backend" == "virgl" ]]; then
 +            for gpu_entry in /proc/[0-9]*/cmdline; do
