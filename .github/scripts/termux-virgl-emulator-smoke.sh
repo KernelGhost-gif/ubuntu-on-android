@@ -8,6 +8,8 @@ export HOME="/data/data/com.termux/files/home"
 export TMPDIR="$PREFIX/tmp"
 export PATH="$PREFIX/bin:/system/bin:/system/xbin"
 export TERMUX_APP_PACKAGE="com.termux"
+export TERMUX_VERSION="0.118.3"
+export TERMUX_APP__APP_VERSION_NAME="0.118.3"
 mkdir -p "$HOME" "$PREFIX/tmp" "$PREFIX/bin"
 
 echo "=== Termux runtime ==="

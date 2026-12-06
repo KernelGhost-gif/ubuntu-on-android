@@ -20,6 +20,7 @@ on:
       - "README.md"
       - "tests/test_gpu_helper.py"
       - ".github/workflows/gpu-integration.yml"
+      - ".github/scripts/**"
 
 permissions:
   contents: read
@@ -61,11 +62,12 @@ jobs:
       - name: Download the current Termux debug APK
         run: |
           set -euo pipefail
-          apk_url="$(curl -fsSL https://api.github.com/repos/termux/termux-app/releases/latest \
+          apk_url="$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 \
+            https://api.github.com/repos/termux/termux-app/releases/latest \
             | jq -r '.assets[] | select(.name | endswith("github-debug_x86_64.apk")) | .browser_download_url' \
             | head -n 1)"
           test -n "$apk_url"
-          curl -fL "$apk_url" -o "$RUNNER_TEMP/termux.apk"
+          curl -fL --retry 5 --retry-all-errors --retry-delay 3 "$apk_url" -o "$RUNNER_TEMP/termux.apk"
 
       - name: Enable KVM
         run: |
@@ -113,13 +115,17 @@ jobs:
               'cat > /data/data/com.termux/files/home/termux-virgl-ci.sh' \
               < .github/scripts/termux-virgl-emulator-smoke.sh
 
-            adb shell run-as com.termux /data/data/com.termux/files/usr/bin/bash \
-              /data/data/com.termux/files/home/termux-virgl-ci.sh
+            if adb shell run-as com.termux /data/data/com.termux/files/usr/bin/bash \
+              /data/data/com.termux/files/home/termux-virgl-ci.sh; then
+              echo "Termux VirGL emulator test passed."
+            else
+              test_status=$?
+              echo "Termux VirGL emulator test failed; capturing logcat before emulator teardown." >&2
+              adb logcat -d -t 2000 > "$RUNNER_TEMP/android-emulator-logcat.txt" || true
+              adb shell dumpsys package com.termux > "$RUNNER_TEMP/termux-package.txt" 2>&1 || true
+              exit "$test_status"
+            fi
 
-      - name: Upload emulator diagnostics on failure
-        if: failure()
-        run: |
-          adb logcat -d -t 2000 > "$RUNNER_TEMP/android-emulator-logcat.txt" || true
       - name: Upload diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
