@@ -36,12 +36,6 @@ This enables x11-repo and installs virglrenderer-android. The server runs in
 the background and writes its log to
 $HOME/.local/state/udroid-gpu/virgl.log.
 
-For devices where the default Android EGL path has problems, try the ANGLE
-OpenGL host:
-
-    udroid-gpu-host stop
-    udroid-gpu-host start --angle-gl
-
 ## 3. Launch uDroid with VirGL
 
 Once the host is running, normal uDroid logins automatically pass the VirGL
@@ -68,7 +62,8 @@ Inside the Ubuntu guest, install mesa-utils if needed and inspect the renderer:
 Look for an OpenGL renderer containing virgl. The presence of the Termux-side
 server alone does not prove that guest rendering is accelerated. If the
 renderer is llvmpipe, inspect the Termux log with udroid-gpu-host logs, then
-retry the default host or --angle-gl mode.
+check that the Android EGL/GLES host started successfully and that Termux's
+VirGL log does not report an EGL or socket error.
 
 ## 5. Software fallback and controls
 

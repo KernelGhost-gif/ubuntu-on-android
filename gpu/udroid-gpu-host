@@ -15,7 +15,7 @@ usage() {
 uDroid GPU host (run in Termux)
 
   udroid-gpu-host install              Install the Android VirGL host
-  udroid-gpu-host start [--angle-gl]   Start the Android GLES bridge
+  udroid-gpu-host start                 Start the Android GLES bridge
   udroid-gpu-host stop                 Stop only the process started by this helper
   udroid-gpu-host status               Show GPU host and device status
   udroid-gpu-host logs                 Show the latest host log
@@ -87,18 +87,8 @@ start_host() {
         return 0
     fi
 
-    local -a server_args=()
-    if [[ "${1:-}" == "--angle-gl" ]]; then
-        server_args+=(--angle-gl)
-    elif [[ -n "${1:-}" ]]; then
-        echo "Unknown start option: $1" >&2
-        usage >&2
-        exit 2
-    fi
-
-    : > "$LOG_FILE"
-    nohup env TMPDIR="$HOST_TMP" "$SERVER" "${server_args[@]}" \
-        >> "$LOG_FILE" 2>&1 </dev/null &
+: > "$LOG_FILE"
+    nohup env TMPDIR="$HOST_TMP" "$SERVER" >> "$LOG_FILE" 2>&1 </dev/null &
     pid=$!
     printf '%s\n' "$pid" > "$PID_FILE"
     chmod 0600 "$PID_FILE"
@@ -187,7 +177,7 @@ run_with_gpu() {
 
 case "${1:-status}" in
     install) install_host ;;
-    start) shift; start_host "${1:-}" ;;
+    start) shift; [[ $# -eq 0 ]] || { usage >&2; exit 2; }; start_host ;;
     stop) stop_host ;;
     status) status_host ;;
     logs) require_termux; tail -n 100 "$LOG_FILE" 2>/dev/null || true ;;
