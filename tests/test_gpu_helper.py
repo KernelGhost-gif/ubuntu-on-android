@@ -28,12 +28,19 @@ class GpuHostHelperTest(unittest.TestCase):
         pkg.chmod(0o755)
         self.server = self.prefix / "bin" / "virgl_test_server_android"
         self.server.write_text(
-            "#!/bin/bash\n"
-            'while (($#)); do if [[ "$1" == "--socket-path" ]]; then socket="$2"; shift 2; else shift; fi; done\n'
-            '[[ -n "$socket" ]] || exit 2\n'
-            ': > "$socket"\n'
-            'trap \'rm -f "$socket"; exit 0\' TERM INT\n'
-            "while :; do sleep 0.1; done\n"
+            "#!/usr/bin/env python3\n"
+            "import os, signal, socket, sys, time\n"
+            'args = sys.argv\n'
+            'socket_path = args[args.index("--socket-path") + 1]\n'
+            'server_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\n'
+            'server_socket.bind(socket_path)\n'
+            'def stop(_signum, _frame):\n'
+            '    server_socket.close()\n'
+            '    os.unlink(socket_path)\n'
+            '    raise SystemExit(0)\n'
+            'signal.signal(signal.SIGTERM, stop)\n'
+            'signal.signal(signal.SIGINT, stop)\n'
+            'while True: time.sleep(0.1)\n'
         )
         self.server.chmod(0o755)
         self.env = {
