@@ -1,0 +1,197 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Android-side VirGL host manager for the classic Termux/PRoot uDroid.
+set -Eeuo pipefail
+
+PREFIX_DIR="\${PREFIX:-\${TERMUX_PREFIX:-}}"
+SERVER="\${PREFIX_DIR}/bin/virgl_test_server_android"
+HOST_TMP="\${PREFIX_DIR}/tmp"
+STATE_DIR="\${XDG_STATE_HOME:-$HOME/.local/state}/udroid-gpu"
+PID_FILE="$STATE_DIR/virgl.pid"
+LOG_FILE="$STATE_DIR/virgl.log"
+SCRIPT_PATH="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)/$(basename -- "\${BASH_SOURCE[0]}")"
+
+usage() {
+    cat <<'HELP'
+uDroid GPU host (run in Termux)
+
+  udroid-gpu-host install              Install the Android VirGL host
+  udroid-gpu-host start [--angle-gl]   Start the Android GLES bridge
+  udroid-gpu-host stop                 Stop only the process started by this helper
+  udroid-gpu-host status               Show GPU host and device status
+  udroid-gpu-host logs                 Show the latest host log
+  udroid-gpu-host run -- COMMAND ...   Start VirGL, then run COMMAND with GPU enabled
+
+After starting the host, ordinary "udroid login ..." calls auto-select VirGL.
+Set UDROID_GPU=software to force llvmpipe, or UDROID_GPU=virgl to force virpipe.
+HELP
+}
+
+require_termux() {
+    if ! command -v pkg >/dev/null 2>&1 || [[ -z "$PREFIX_DIR" || ! -d "$PREFIX_DIR" ]]; then
+        echo "This command must be run in the Termux app, outside the Linux guest." >&2
+        exit 1
+    fi
+}
+
+is_virgl_pid() {
+    local pid="$1" command_line
+    [[ "$pid" =~ ^[0-9]+$ && -r "/proc/$pid/cmdline" ]] || return 1
+    command_line="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+    [[ "$command_line" == *virgl_test_server_android* ]]
+}
+
+find_virgl_pids() {
+    local entry pid
+    for entry in /proc/[0-9]*/cmdline; do
+        [[ -r "$entry" ]] || continue
+        pid="\${entry#/proc/}"
+        pid="\${pid%/cmdline}"
+        if is_virgl_pid "$pid"; then
+            printf '%s\n' "$pid"
+        fi
+    done
+}
+
+install_host() {
+    require_termux
+    pkg install -y x11-repo
+    pkg update
+    pkg install -y virglrenderer-android
+    [[ -x "$SERVER" ]] || {
+        echo "virglrenderer-android installed, but $SERVER is missing." >&2
+        exit 1
+    }
+
+    mkdir -p "$PREFIX_DIR/bin"
+    if [[ "$SCRIPT_PATH" != "$PREFIX_DIR/bin/udroid-gpu-host" ]]; then
+        cp "$SCRIPT_PATH" "$PREFIX_DIR/bin/udroid-gpu-host"
+    fi
+    chmod 0755 "$PREFIX_DIR/bin/udroid-gpu-host"
+    echo "VirGL host installed. Run: udroid-gpu-host start"
+}
+
+start_host() {
+    require_termux
+    [[ -x "$SERVER" ]] || {
+        echo "VirGL host is not installed. Run: udroid-gpu-host install" >&2
+        exit 1
+    }
+
+    mkdir -p "$HOST_TMP" "$STATE_DIR"
+    chmod 0700 "$STATE_DIR"
+
+    local existing_pids pid
+    existing_pids="$(find_virgl_pids | paste -sd ' ' - || true)"
+    if [[ -n "$existing_pids" ]]; then
+        echo "VirGL host already running (PID(s): $existing_pids)."
+        return 0
+    fi
+
+    local -a server_args=()
+    if [[ "\${1:-}" == "--angle-gl" ]]; then
+        server_args+=(--angle-gl)
+    elif [[ -n "\${1:-}" ]]; then
+        echo "Unknown start option: $1" >&2
+        usage >&2
+        exit 2
+    fi
+
+    : > "$LOG_FILE"
+    nohup env TMPDIR="$HOST_TMP" "$SERVER" "\${server_args[@]}" \
+        >> "$LOG_FILE" 2>&1 </dev/null &
+    pid=$!
+    printf '%s\n' "$pid" > "$PID_FILE"
+    chmod 0600 "$PID_FILE"
+
+    for _ in {1..30}; do
+        if is_virgl_pid "$pid"; then
+            echo "VirGL host started (PID $pid)."
+            echo "Log: $LOG_FILE"
+            return 0
+        fi
+        if ! kill -0 "$pid" 2>/dev/null; then
+            break
+        fi
+        sleep 0.2
+    done
+
+    echo "VirGL host failed to stay running. Recent log:" >&2
+    tail -n 50 "$LOG_FILE" >&2 2>/dev/null || true
+    rm -f "$PID_FILE"
+    return 1
+}
+
+stop_host() {
+    require_termux
+    if [[ ! -s "$PID_FILE" ]]; then
+        echo "No uDroid-managed VirGL process is recorded; no process was stopped."
+        return 0
+    fi
+
+    local pid
+    pid="$(cat "$PID_FILE")"
+    if ! is_virgl_pid "$pid"; then
+        echo "Saved PID $pid is no longer the VirGL server; refusing to signal it." >&2
+        rm -f "$PID_FILE"
+        return 1
+    fi
+
+    kill "$pid"
+    for _ in {1..30}; do
+        is_virgl_pid "$pid" || break
+        sleep 0.2
+    done
+    if is_virgl_pid "$pid"; then
+        echo "VirGL did not stop cleanly; sending SIGKILL to its verified PID." >&2
+        kill -KILL "$pid" 2>/dev/null || true
+    fi
+    rm -f "$PID_FILE"
+    echo "VirGL host stopped."
+}
+
+status_host() {
+    require_termux
+    local pids
+    pids="$(find_virgl_pids | paste -sd ' ' - || true)"
+    if [[ -n "$pids" ]]; then
+        echo "VirGL host: running (PID(s): $pids)"
+    else
+        echo "VirGL host: stopped"
+    fi
+
+    if [[ -e /dev/kgsl-3d0 ]]; then
+        echo "KGSL device node:"
+        ls -l /dev/kgsl-3d0
+    else
+        echo "KGSL device node: not visible to this Termux process"
+    fi
+
+    if command -v getprop >/dev/null 2>&1; then
+        printf 'Device: %s\n' "$(getprop ro.product.model 2>/dev/null || true)"
+        printf 'SoC: %s\n' "$(getprop ro.soc.model 2>/dev/null || true)"
+    fi
+}
+
+run_with_gpu() {
+    require_termux
+    if [[ "\${1:-}" == "--" ]]; then
+        shift
+    fi
+    if [[ $# -eq 0 ]]; then
+        echo "Usage: udroid-gpu-host run -- COMMAND ..." >&2
+        exit 2
+    fi
+    start_host
+    UDROID_GPU=virgl "$@"
+}
+
+case "\${1:-status}" in
+    install) install_host ;;
+    start) shift; start_host "\${1:-}" ;;
+    stop) stop_host ;;
+    status) status_host ;;
+    logs) require_termux; tail -n 100 "$LOG_FILE" 2>/dev/null || true ;;
+    run) shift; run_with_gpu "$@" ;;
+    help|-h|--help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

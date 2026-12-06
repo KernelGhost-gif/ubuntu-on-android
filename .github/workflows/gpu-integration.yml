@@ -1,0 +1,49 @@
+name: GPU integration
+
+on:
+  push:
+    paths:
+      - "gpu/**"
+      - "install.sh"
+      - "md/gpu-acceleration.md"
+      - "md/installation.md"
+      - "README.md"
+      - "tests/test_gpu_helper.py"
+      - ".github/workflows/gpu-integration.yml"
+  pull_request:
+    paths:
+      - "gpu/**"
+      - "install.sh"
+      - "md/gpu-acceleration.md"
+      - "md/installation.md"
+      - "README.md"
+      - "tests/test_gpu_helper.py"
+      - ".github/workflows/gpu-integration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Check local shell syntax
+        run: |
+          set -euo pipefail
+          bash -n install.sh
+          bash -n gpu/udroid-gpu-host
+      - name: Test Termux host helper
+        run: python -m unittest discover -s tests -p 'test_gpu_helper.py' -v
+      - name: Verify fs-manager patch against upstream main
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch main https://github.com/RandomCoderOrg/fs-manager-udroid.git "$RUNNER_TEMP/fs-manager-udroid"
+          git -C "$RUNNER_TEMP/fs-manager-udroid" apply --check "$GITHUB_WORKSPACE/gpu/patches/fs-manager-udroid.patch"
+          git -C "$RUNNER_TEMP/fs-manager-udroid" apply "$GITHUB_WORKSPACE/gpu/patches/fs-manager-udroid.patch"
+          bash -n "$RUNNER_TEMP/fs-manager-udroid/udroid/src/udroid.sh"
