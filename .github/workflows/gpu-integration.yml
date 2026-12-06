@@ -131,5 +131,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: termux-virgl-emulator-diagnostics
-          path: \${{ runner.temp }}/android-emulator-logcat.txt
+          path: |
+            ${{ runner.temp }}/android-emulator-logcat.txt
+            ${{ runner.temp }}/termux-package.txt
           if-no-files-found: ignore
