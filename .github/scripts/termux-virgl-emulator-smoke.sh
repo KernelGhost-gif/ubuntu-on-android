@@ -119,8 +119,8 @@ proot-distro login ubuntu --shared-home --shared-tmp -- bash -lc '
 
     EGL_PLATFORM=surfaceless \
     GALLIUM_DRIVER=virpipe \
+    MESA_DEBUG=context \
     VTEST_SOCKET_NAME=/tmp/.virgl_test \
-    LIBGL_ALWAYS_SOFTWARE=1 \
     LIBGL_DRI3_DISABLE=1 \
     MESA_NO_ERROR=1 \
     MESA_GL_VERSION_OVERRIDE=4.3COMPAT \
