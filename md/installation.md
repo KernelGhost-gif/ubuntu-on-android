@@ -58,3 +58,23 @@ And then start Xfce4 on Xwayland via
 DISPLAY=:1 xfce4-session
 ```
 
+
+
+### Optional GPU acceleration
+
+The fork includes a VirGL host controller for Android's native GLES driver.
+Install it from the Termux shell:
+
+    udroid-gpu-host install
+    udroid-gpu-host start
+    udroid login jammy:xfce4
+
+The installer also patches the fs-manager PRoot launcher to pass the correct
+Mesa environment into the guest. When the VirGL host is running, the default
+UDROID_GPU=auto mode selects GALLIUM_DRIVER=virpipe; otherwise it selects
+llvmpipe. Use UDROID_GPU=software udroid login jammy:xfce4 to force the CPU
+renderer. Verify the actual guest renderer with glxinfo -B and look for virgl.
+
+See [GPU acceleration](gpu-acceleration.md) for ANGLE fallback, diagnostics,
+and device limitations. This feature provides OpenGL via VirGL, not Turnip or
+Vulkan passthrough.

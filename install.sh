@@ -5,8 +5,10 @@
 # A script made by udroid team
 # Copyright (c) 2021 @RandomCoderOrg <hello.1x1.sai@gmail.com>
 
-version="3.2"
-version_code_name="rev01"
+version="3.3"
+version_code_name="gpu-virgl01"
+
+INSTALLER_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 installer_authors="saicharankandukuri"
 
 # COLORS
@@ -94,12 +96,38 @@ else
     lshout "All required packages are already installed."
 fi
 
+# Install the optional Termux-side GPU controller from this source checkout.
+if [[ -f "$INSTALLER_ROOT/gpu/udroid-gpu-host" ]]; then
+    mkdir -p "$PREFIX/bin"
+    cp "$INSTALLER_ROOT/gpu/udroid-gpu-host" "$PREFIX/bin/udroid-gpu-host"
+    chmod 0755 "$PREFIX/bin/udroid-gpu-host"
+else
+    warn "GPU helper not found beside this installer; skipping GPU integration."
+fi
+
 # clone fs-manager-udroid
 # a proot-distro fork for udroid with some extra features
 
 git clone -b $FSMGR_BRANCH $FSMGR_REPO || {
     die "Failed to clone fs-manager-udroid"
 }
+
+# Patch the installed PRoot launcher so GPU settings cross its clean env -i.
+GPU_PATCH="$INSTALLER_ROOT/gpu/patches/fs-manager-udroid.patch"
+if [[ -f "$GPU_PATCH" ]]; then
+    git -C fs-manager-udroid apply --check "$GPU_PATCH" || {
+        echo "GPU integration patch does not match fs-manager-udroid $FSMGR_BRANCH." >&2
+        echo "No GPU launcher patch was applied; refusing a partial integration." >&2
+        exit 1
+    }
+    git -C fs-manager-udroid apply "$GPU_PATCH" || {
+        echo "Failed to apply the uDroid GPU launcher patch." >&2
+        exit 1
+    }
+else
+    warn "GPU patch not found beside installer; installing without PRoot GPU environment support."
+fi
+
 cd fs-manager-udroid || {
     die "Failed to cd into fs-manager-udroid"
 }
@@ -130,6 +158,8 @@ else
     lshout "Installation completed successfully."
     lshout
     lshout "To login $CUR_BEST_DISTRO, run \"${_c_green}udroid login $CUR_BEST_DISTRO\""
+    lshout "Optional GPU support: udroid-gpu-host install"
+    lshout "Then start VirGL with udroid-gpu-host start before logging in."
     lshout "use ${_c_magneta}vncserver :1${RST} to start vnc server"
     lshout "default password for everything is ${_c_magneta}secret${RST}"
     lshout "Show us some love by starring our repo on github and donating"

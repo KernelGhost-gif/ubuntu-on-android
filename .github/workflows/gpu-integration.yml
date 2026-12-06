@@ -1,0 +1,104 @@
+name: GPU integration
+
+on:
+  push:
+    paths:
+      - "gpu/**"
+      - "install.sh"
+      - "md/gpu-acceleration.md"
+      - "md/installation.md"
+      - "README.md"
+      - "tests/test_gpu_helper.py"
+      - ".github/workflows/gpu-integration.yml"
+      - ".github/scripts/**"
+  pull_request:
+    paths:
+      - "gpu/**"
+      - "install.sh"
+      - "md/gpu-acceleration.md"
+      - "md/installation.md"
+      - "README.md"
+      - "tests/test_gpu_helper.py"
+      - ".github/workflows/gpu-integration.yml"
+      - ".github/scripts/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Check local shell syntax
+        run: |
+          set -euo pipefail
+          bash -n install.sh
+          bash -n gpu/udroid-gpu-host
+          bash -n .github/scripts/termux-virgl-emulator-smoke.sh
+          bash -n .github/scripts/run-termux-android-emulator.sh
+      - name: Test Termux host helper
+        run: python -m unittest discover -s tests -p 'test_gpu_helper.py' -v
+      - name: Verify fs-manager patch against upstream main
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch main https://github.com/RandomCoderOrg/fs-manager-udroid.git "$RUNNER_TEMP/fs-manager-udroid"
+          git -C "$RUNNER_TEMP/fs-manager-udroid" apply --check "$GITHUB_WORKSPACE/gpu/patches/fs-manager-udroid.patch"
+          git -C "$RUNNER_TEMP/fs-manager-udroid" apply "$GITHUB_WORKSPACE/gpu/patches/fs-manager-udroid.patch"
+          bash -n "$RUNNER_TEMP/fs-manager-udroid/udroid/src/udroid.sh"
+
+
+  termux-android-emulator:
+    name: Real Termux + PRoot + VirGL socket smoke test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download the current Termux debug APK
+        run: |
+          set -euo pipefail
+          apk_url="$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 \
+            https://api.github.com/repos/termux/termux-app/releases/latest \
+            | jq -r '.assets[] | select(.name | endswith("github-debug_x86_64.apk")) | .browser_download_url' \
+            | head -n 1)"
+          test -n "$apk_url"
+          curl -fL --retry 5 --retry-all-errors --retry-delay 3 "$apk_url" -o "$RUNNER_TEMP/termux.apk"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run Termux on Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: bash .github/scripts/run-termux-android-emulator.sh
+
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: termux-virgl-emulator-diagnostics
+          path: |
+            ${{ runner.temp }}/android-emulator-logcat.txt
+            ${{ runner.temp }}/termux-package.txt
+          if-no-files-found: ignore

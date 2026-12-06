@@ -1,0 +1,68 @@
+diff --git a/udroid/src/udroid.sh b/udroid/src/udroid.sh
+--- a/udroid/src/udroid.sh
++++ b/udroid/src/udroid.sh
+@@ -544,3 +544,3 @@
+             if stat "${root_fs_path}/bin/su" >/dev/null 2>&1; then
+-                set -- "/bin/su" "-l" "$login_user" "-c" "${shell_command_args[*]}"
++                set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE,VTEST_SOCKET_NAME" "$login_user" "-c" "${shell_command_args[*]}"
+             else
+@@ -565,3 +565,3 @@
+                         run_script="/$(basename "$run_script")"
+-                        set -- "/bin/su" "-l" "$login_user" "-c" "$run_script"
++                        set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE,VTEST_SOCKET_NAME" "$login_user" "-c" "$run_script"
+                     else
+@@ -571,3 +571,3 @@
+                 else
+-                    set -- "/bin/su" "-l" "$login_user"
++                    set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE,VTEST_SOCKET_NAME" "$login_user"
+                 fi
+@@ -593,6 +593,49 @@
+         # set basic environment variables
++        # Pass only the guest-side Mesa settings needed for the selected GPU mode.
++        # The Termux /tmp directory is bound to guest /tmp, so virpipe can reach
++        # the host server socket without exposing Android's Bionic graphics libs.
++        local gpu_backend="${UDROID_GPU:-auto}"
++        local gpu_entry gpu_command_line gpu_host_running=false
++        local gpu_socket="${TERMUX_PREFIX:-${PREFIX:-/data/data/com.termux/files/usr}}/tmp/.virgl_test"
++        if [[ "$gpu_backend" == "auto" || "$gpu_backend" == "virgl" ]]; then
++            for gpu_entry in /proc/[0-9]*/cmdline; do
++                [[ -r "$gpu_entry" ]] || continue
++                gpu_command_line="$(tr '\0' ' ' < "$gpu_entry" 2>/dev/null || true)"
++                if [[ "$gpu_command_line" == *virgl_test_server_android* && -S "$gpu_socket" ]]; then
++                    gpu_host_running=true
++                    break
++                fi
++            done
++        fi
++        case "$gpu_backend" in
++            auto)
++                if $gpu_host_running; then gpu_backend=virgl; else gpu_backend=software; fi
++                ;;
++            virgl)
++                if ! $gpu_host_running; then
++                    GWARN "UDROID_GPU=virgl was requested but the host server was not found; trying virpipe anyway."
++                fi
++                ;;
++            software|off|none) ;;
++            *)
++                GWARN "Unknown UDROID_GPU='$gpu_backend'; using software rendering."
++                gpu_backend=software
++                ;;
++        esac
++        local -a gpu_environment=()
++        case "$gpu_backend" in
++            virgl)
++                gpu_environment+=("GALLIUM_DRIVER=virpipe" "VTEST_SOCKET_NAME=/tmp/.virgl_test")
++                gpu_environment+=("MESA_NO_ERROR=1" "MESA_GL_VERSION_OVERRIDE=4.3COMPAT")
++                gpu_environment+=("MESA_GLES_VERSION_OVERRIDE=3.2" "LIBGL_DRI3_DISABLE=1")
++                ;;
++            software)
++                gpu_environment+=("LIBGL_ALWAYS_SOFTWARE=1" "GALLIUM_DRIVER=llvmpipe")
++                ;;
++        esac
+         set -- "/usr/bin/env" "-i" \
+         "HOME=/root" \
+         "LANG=C.UTF-8" \
+         "TERM=${TERM-xterm-256color}" \
++        "${gpu_environment[@]}" \
+         "$@"

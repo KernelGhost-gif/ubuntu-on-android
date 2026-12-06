@@ -66,6 +66,31 @@ udroid install jammy:xfce4
 
 For advanced usage, check [this.](https://github.com/RandomCoderOrg/fs-manager-udroid/blob/main/README.md)
 
+## Optional GPU acceleration (Termux / PRoot)
+
+The classic Termux installer can use Android's GLES driver through VirGL. The
+Termux-side server runs on Android, while Mesa's virpipe driver is selected
+inside the PRoot guest. The integration keeps llvmpipe as the safe fallback
+when the host server is not running. It provides OpenGL acceleration, not
+Vulkan passthrough or native Turnip/KGSL.
+
+To install this fork's integration, clone the GPU feature branch and run
+bash install.sh from that checkout (the one-line upstream installer and the
+default `modified` branch do not include these changes). Then, in Termux:
+
+    udroid-gpu-host install
+    udroid-gpu-host start
+    udroid login jammy:xfce4
+
+Or start the host and login in one step:
+
+    udroid-gpu-host run -- udroid login jammy:xfce4
+
+Inside the Ubuntu guest, install `libgl1-mesa-dri mesa-utils` when missing,
+start your desktop as usual, and verify the actual OpenGL renderer with
+`glxinfo -B`; look for virgl. See
+[GPU acceleration instructions](md/gpu-acceleration.md) for fallback controls and troubleshooting.
+
 
 ## Status
 > ### Current Release
