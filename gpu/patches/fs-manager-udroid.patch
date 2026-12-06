@@ -1,6 +1,15 @@
 diff --git a/udroid/src/udroid.sh b/udroid/src/udroid.sh
 --- a/udroid/src/udroid.sh
 +++ b/udroid/src/udroid.sh
+@@ -545,1 +545,1 @@
+-                set -- "/bin/su" "-l" "$login_user" "-c" "${shell_command_args[*]}"
++                set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE" "$login_user" "-c" "${shell_command_args[*]}"
+@@ -562,1 +562,1 @@
+-                        set -- "/bin/su" "-l" "$login_user" "-c" "$run_script"
++                        set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE" "$login_user" "-c" "$run_script"
+@@ -572,1 +572,1 @@
+-                    set -- "/bin/su" "-l" "$login_user"
++                    set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE" "$login_user"
 @@ -593,6 +593,48 @@
          # set basic environment variables
 +        # Pass only the guest-side Mesa settings needed for the selected GPU mode.
