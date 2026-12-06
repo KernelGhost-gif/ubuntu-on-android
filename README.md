@@ -74,9 +74,9 @@ inside the PRoot guest. The integration keeps llvmpipe as the safe fallback
 when the host server is not running. It provides OpenGL acceleration, not
 Vulkan passthrough or native Turnip/KGSL.
 
-To install this fork's integration, clone this repository and run bash install.sh
-from the checkout (the one-line upstream installer does not include pending
-fork changes). Then, in Termux:
+To install this fork's integration, clone the GPU feature branch and run
+bash install.sh from that checkout (the one-line upstream installer and the
+default `modified` branch do not include these changes). Then, in Termux:
 
     udroid-gpu-host install
     udroid-gpu-host start

@@ -16,7 +16,7 @@ the guest before treating it as working.
 Use a local checkout of this fork so the installer can apply the matching
 PRoot-launcher patch:
 
-    git clone https://github.com/KernelGhost-gif/ubuntu-on-android.git
+    git clone --branch feat/adreno-virgl-termux-integration https://github.com/KernelGhost-gif/ubuntu-on-android.git
     cd ubuntu-on-android
     bash install.sh
 
