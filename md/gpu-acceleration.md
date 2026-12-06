@@ -56,10 +56,11 @@ session.
 
 ## 4. Verify actual rendering
 
-Inside the Ubuntu guest, install mesa-utils if needed and inspect the renderer:
+Inside the Ubuntu guest, install the Mesa DRI modules and diagnostic tools,
+then inspect the renderer:
 
     sudo apt update
-    sudo apt install -y mesa-utils
+    sudo apt install -y libgl1-mesa-dri mesa-utils
     glxinfo -B
 
 Look for an OpenGL renderer containing virgl. The presence of the Termux-side

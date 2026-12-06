@@ -86,8 +86,9 @@ Or start the host and login in one step:
 
     udroid-gpu-host run -- udroid login jammy:xfce4
 
-Inside the Ubuntu guest, start your desktop as usual. Verify the actual OpenGL
-renderer with glxinfo -B; look for virgl. See
+Inside the Ubuntu guest, install `libgl1-mesa-dri mesa-utils` when missing,
+start your desktop as usual, and verify the actual OpenGL renderer with
+`glxinfo -B`; look for virgl. See
 [GPU acceleration instructions](md/gpu-acceleration.md) for fallback controls and troubleshooting.
 
 
