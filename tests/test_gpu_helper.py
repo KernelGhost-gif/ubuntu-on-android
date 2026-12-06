@@ -29,7 +29,10 @@ class GpuHostHelperTest(unittest.TestCase):
         self.server = self.prefix / "bin" / "virgl_test_server_android"
         self.server.write_text(
             "#!/bin/bash\n"
-            "trap 'exit 0' TERM INT\n"
+            'while (($#)); do if [[ "$1" == "--socket-path" ]]; then socket="$2"; shift 2; else shift; fi; done\n'
+            '[[ -n "$socket" ]] || exit 2\n'
+            ': > "$socket"\n'
+            'trap \'rm -f "$socket"; exit 0\' TERM INT\n'
             "while :; do sleep 0.1; done\n"
         )
         self.server.chmod(0o755)
@@ -77,6 +80,7 @@ class GpuHostHelperTest(unittest.TestCase):
         self.assertIn("VirGL host started", started.stdout)
         status = self.run_helper("status")
         self.assertIn("VirGL host: running", status.stdout)
+        self.assertIn("VirGL socket: ready", status.stdout)
         stopped = self.run_helper("stop")
         self.assertIn("VirGL host stopped", stopped.stdout)
         pid_file = self.home / ".local" / "state" / "udroid-gpu" / "virgl.pid"
@@ -101,6 +105,8 @@ class GpuHostHelperTest(unittest.TestCase):
         self.assertIn('PREFIX_DIR="${PREFIX:-${TERMUX_PREFIX:-}}"', helper_text)
         self.assertIn('local gpu_backend="${UDROID_GPU:-auto}"', patch_text)
         self.assertEqual(patch_text.count("--whitelist-environment=GALLIUM_DRIVER"), 3)
+        self.assertIn('VTEST_SOCKET_NAME=/tmp/.virgl_test', patch_text)
+        self.assertIn('--no-fork --socket-path "$SOCKET"', helper_text)
 
 
 if __name__ == "__main__":

@@ -4,17 +4,17 @@ diff --git a/udroid/src/udroid.sh b/udroid/src/udroid.sh
 @@ -544,3 +544,3 @@
              if stat "${root_fs_path}/bin/su" >/dev/null 2>&1; then
 -                set -- "/bin/su" "-l" "$login_user" "-c" "${shell_command_args[*]}"
-+                set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE" "$login_user" "-c" "${shell_command_args[*]}"
++                set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE,VTEST_SOCKET_NAME" "$login_user" "-c" "${shell_command_args[*]}"
              else
 @@ -565,3 +565,3 @@
                          run_script="/$(basename "$run_script")"
 -                        set -- "/bin/su" "-l" "$login_user" "-c" "$run_script"
-+                        set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE" "$login_user" "-c" "$run_script"
++                        set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE,VTEST_SOCKET_NAME" "$login_user" "-c" "$run_script"
                      else
 @@ -571,3 +571,3 @@
                  else
 -                    set -- "/bin/su" "-l" "$login_user"
-+                    set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE" "$login_user"
++                    set -- "/bin/su" "-l" "--whitelist-environment=GALLIUM_DRIVER,MESA_NO_ERROR,MESA_GL_VERSION_OVERRIDE,MESA_GLES_VERSION_OVERRIDE,LIBGL_DRI3_DISABLE,LIBGL_ALWAYS_SOFTWARE,VTEST_SOCKET_NAME" "$login_user"
                  fi
 @@ -593,6 +593,48 @@
          # set basic environment variables
@@ -51,7 +51,7 @@ diff --git a/udroid/src/udroid.sh b/udroid/src/udroid.sh
 +        local -a gpu_environment=()
 +        case "$gpu_backend" in
 +            virgl)
-+                gpu_environment+=("GALLIUM_DRIVER=virpipe")
++                gpu_environment+=("GALLIUM_DRIVER=virpipe" "VTEST_SOCKET_NAME=/tmp/.virgl_test")
 +                gpu_environment+=("MESA_NO_ERROR=1" "MESA_GL_VERSION_OVERRIDE=4.3COMPAT")
 +                gpu_environment+=("MESA_GLES_VERSION_OVERRIDE=3.2" "LIBGL_DRI3_DISABLE=1")
 +                ;;

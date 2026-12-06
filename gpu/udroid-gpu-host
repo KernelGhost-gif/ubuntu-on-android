@@ -5,6 +5,7 @@ set -Eeuo pipefail
 PREFIX_DIR="${PREFIX:-${TERMUX_PREFIX:-}}"
 SERVER="${PREFIX_DIR}/bin/virgl_test_server_android"
 HOST_TMP="${PREFIX_DIR}/tmp"
+SOCKET="$HOST_TMP/.virgl_test"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/udroid-gpu"
 PID_FILE="$STATE_DIR/virgl.pid"
 LOG_FILE="$STATE_DIR/virgl.log"
@@ -83,19 +84,26 @@ start_host() {
     local existing_pids pid
     existing_pids="$(find_virgl_pids | paste -sd ' ' - || true)"
     if [[ -n "$existing_pids" ]]; then
-        echo "VirGL host already running (PID(s): $existing_pids)."
-        return 0
+        if [[ -S "$SOCKET" || -e "$SOCKET" ]]; then
+            echo "VirGL host already running (PID(s): $existing_pids); socket is ready."
+            return 0
+        fi
+        echo "A VirGL process is running but its socket is missing: $SOCKET" >&2
+        echo "Inspect it with: udroid-gpu-host logs" >&2
+        return 1
     fi
 
-: > "$LOG_FILE"
-    nohup env TMPDIR="$HOST_TMP" "$SERVER" >> "$LOG_FILE" 2>&1 </dev/null &
+    rm -f "$SOCKET"
+    : > "$LOG_FILE"
+    nohup env TMPDIR="$HOST_TMP" "$SERVER" --no-fork --socket-path "$SOCKET" \
+        >> "$LOG_FILE" 2>&1 </dev/null &
     pid=$!
     printf '%s\n' "$pid" > "$PID_FILE"
     chmod 0600 "$PID_FILE"
 
-    for _ in {1..30}; do
-        if is_virgl_pid "$pid"; then
-            echo "VirGL host started (PID $pid)."
+    for _ in {1..50}; do
+        if is_virgl_pid "$pid" && [[ -S "$SOCKET" || -e "$SOCKET" ]]; then
+            echo "VirGL host started (PID $pid); socket is ready at $SOCKET."
             echo "Log: $LOG_FILE"
             return 0
         fi
@@ -105,9 +113,12 @@ start_host() {
         sleep 0.2
     done
 
-    echo "VirGL host failed to stay running. Recent log:" >&2
+    echo "VirGL host did not publish its socket. Recent log:" >&2
     tail -n 50 "$LOG_FILE" >&2 2>/dev/null || true
-    rm -f "$PID_FILE"
+    if is_virgl_pid "$pid"; then
+        kill "$pid" 2>/dev/null || true
+    fi
+    rm -f "$SOCKET" "$PID_FILE"
     return 1
 }
 
@@ -135,7 +146,7 @@ stop_host() {
         echo "VirGL did not stop cleanly; sending SIGKILL to its verified PID." >&2
         kill -KILL "$pid" 2>/dev/null || true
     fi
-    rm -f "$PID_FILE"
+    rm -f "$SOCKET" "$PID_FILE"
     echo "VirGL host stopped."
 }
 
@@ -147,6 +158,12 @@ status_host() {
         echo "VirGL host: running (PID(s): $pids)"
     else
         echo "VirGL host: stopped"
+    fi
+
+    if [[ -S "$SOCKET" ]]; then
+        echo "VirGL socket: ready ($SOCKET)"
+    else
+        echo "VirGL socket: missing ($SOCKET)"
     fi
 
     if [[ -e /dev/kgsl-3d0 ]]; then

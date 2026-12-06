@@ -33,8 +33,11 @@ In the Termux shell:
     udroid-gpu-host start
 
 This enables x11-repo and installs virglrenderer-android. The server runs in
-the background and writes its log to
-$HOME/.local/state/udroid-gpu/virgl.log.
+the background, creates the shared socket at
+$PREFIX/tmp/.virgl_test, and writes its log to
+$HOME/.local/state/udroid-gpu/virgl.log. The PRoot launcher already binds
+$PREFIX/tmp to /tmp inside the guest; it passes
+VTEST_SOCKET_NAME=/tmp/.virgl_test to Mesa's virpipe client.
 
 ## 3. Launch uDroid with VirGL
 
@@ -60,7 +63,7 @@ Inside the Ubuntu guest, install mesa-utils if needed and inspect the renderer:
     glxinfo -B
 
 Look for an OpenGL renderer containing virgl. The presence of the Termux-side
-server alone does not prove that guest rendering is accelerated. If the
+server or socket alone does not prove that guest rendering is accelerated. If the
 renderer is llvmpipe, inspect the Termux log with udroid-gpu-host logs, then
 check that the Android EGL/GLES host started successfully and that Termux's
 VirGL log does not report an EGL or socket error.
