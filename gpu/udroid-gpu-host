@@ -84,7 +84,7 @@ start_host() {
     local existing_pids pid
     existing_pids="$(find_virgl_pids | paste -sd ' ' - || true)"
     if [[ -n "$existing_pids" ]]; then
-        if [[ -S "$SOCKET" || -e "$SOCKET" ]]; then
+        if [[ -S "$SOCKET" ]]; then
             echo "VirGL host already running (PID(s): $existing_pids); socket is ready."
             return 0
         fi
@@ -95,14 +95,16 @@ start_host() {
 
     rm -f "$SOCKET"
     : > "$LOG_FILE"
-    nohup env TMPDIR="$HOST_TMP" "$SERVER" --no-fork --socket-path "$SOCKET" \
+    nohup env TMPDIR="$HOST_TMP" MESA_NO_ERROR=1 \
+        MESA_GL_VERSION_OVERRIDE=4.3COMPAT MESA_GLES_VERSION_OVERRIDE=3.2 \
+        "$SERVER" --no-fork --socket-path "$SOCKET" \
         >> "$LOG_FILE" 2>&1 </dev/null &
     pid=$!
     printf '%s\n' "$pid" > "$PID_FILE"
     chmod 0600 "$PID_FILE"
 
     for _ in {1..50}; do
-        if is_virgl_pid "$pid" && [[ -S "$SOCKET" || -e "$SOCKET" ]]; then
+        if is_virgl_pid "$pid" && [[ -S "$SOCKET" ]]; then
             echo "VirGL host started (PID $pid); socket is ready at $SOCKET."
             echo "Log: $LOG_FILE"
             return 0
