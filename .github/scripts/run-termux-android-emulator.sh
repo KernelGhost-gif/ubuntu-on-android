@@ -44,8 +44,8 @@ if [[ "$ready" != true ]]; then
 fi
 
 echo "=== Copy the integration scripts into Termux private HOME ==="
-adb shell run-as "$PACKAGE" /system/bin/sh -c "cat > $TERMUX_HOME/udroid-gpu-host" < gpu/udroid-gpu-host
-adb shell run-as "$PACKAGE" /system/bin/sh -c "cat > $TERMUX_HOME/termux-virgl-ci.sh" < .github/scripts/termux-virgl-emulator-smoke.sh
+adb shell "run-as $PACKAGE $TERMUX_BASH -c 'cat > $TERMUX_HOME/udroid-gpu-host'" < gpu/udroid-gpu-host
+adb shell "run-as $PACKAGE $TERMUX_BASH -c 'cat > $TERMUX_HOME/termux-virgl-ci.sh'" < .github/scripts/termux-virgl-emulator-smoke.sh
 
 echo "=== Run the Termux-side integration test ==="
 adb shell run-as "$PACKAGE" "$TERMUX_BASH" "$TERMUX_HOME/termux-virgl-ci.sh"
