@@ -40,6 +40,7 @@ jobs:
           set -euo pipefail
           bash -n install.sh
           bash -n gpu/udroid-gpu-host
+          bash -n .github/scripts/termux-virgl-emulator-smoke.sh
       - name: Test Termux host helper
         run: python -m unittest discover -s tests -p 'test_gpu_helper.py' -v
       - name: Verify fs-manager patch against upstream main
@@ -53,6 +54,7 @@ jobs:
 
   termux-android-emulator:
     name: Real Termux + PRoot + VirGL socket smoke test
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
